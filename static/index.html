@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nocturne</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="bg" aria-hidden="true"></div>
+
+<header class="top">
+  <h1 class="brand">Nocturne</h1>
+  <form id="addForm" class="search" role="search">
+    <input id="linkInput" type="text" placeholder="Paste YouTube links (one or many)" autocomplete="off" aria-label="YouTube links">
+    <button class="add-btn" type="submit">Add</button>
+  </form>
+</header>
+
+<main>
+  <h2 id="sectionTitle" class="section-title">Your queue</h2>
+  <div id="status" class="status" role="status"></div>
+  <section id="results" class="grid" aria-live="polite"></section>
+  <p id="empty" class="muted empty">Paste a YouTube link above to start your queue.</p>
+</main>
+
+<footer id="player" class="player" aria-label="Now playing. Click to expand video" aria-expanded="false" tabindex="0" hidden>
+  <img id="pArt" class="p-art" alt="">
+  <div class="p-meta">
+    <div id="pTitle" class="p-title"></div>
+    <div id="pArtist" class="p-artist"></div>
+  </div>
+  <div class="p-center">
+    <div class="p-controls">
+      <button id="shuffleBtn" class="icon toggle" aria-label="Shuffle" aria-pressed="false" title="Shuffle">
+        <svg viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
+      <button id="prevBtn" class="icon" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M6 5v14M19 5 9 12l10 7z" /></svg></button>
+      <button id="playBtn" class="icon play" aria-label="Play"><svg id="playIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+      <button id="nextBtn" class="icon" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M18 5v14M5 5l10 7-10 7z"/></svg></button>
+      <button id="repeatBtn" class="icon toggle" aria-label="Repeat off" aria-pressed="false" title="Repeat">
+        <svg viewBox="0 0 24 24"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg><i id="repeatOne">1</i></button>
+    </div>
+    <div class="p-seek">
+      <span id="tCur">0:00</span>
+      <input id="seek" type="range" min="0" max="100" value="0" step="0.1" aria-label="Seek">
+      <span id="tDur">0:00</span>
+    </div>
+  </div>
+</footer>
+
+<div id="backdrop" class="backdrop" hidden></div>
+<div id="videoDock" class="dock" hidden><div id="ytPlayer"></div></div>
+<script src="/static/app.js"></script>
+<script src="https://www.youtube.com/iframe_api" async></script>
+</body>
+</html>
