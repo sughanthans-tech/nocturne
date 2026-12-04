@@ -14,17 +14,39 @@
 
 <header class="top">
   <h1 class="brand">Nocturne</h1>
+  <div class="source">
+    <button id="sourceBtn" class="src-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="sourceMenu">
+      <i id="sourceDot" class="dot" data-s="youtube"></i><span id="sourceLabel">YouTube</span>
+      <svg class="caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </button>
+    <div id="sourceMenu" class="menu" role="menu" aria-label="Music source" hidden>
+      <button role="menuitemradio" aria-checked="true" data-source="youtube"><i class="dot" data-s="youtube"></i>YouTube<svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></button>
+      <button role="menuitemradio" aria-checked="false" data-source="spotify"><i class="dot" data-s="spotify"></i>Spotify<svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></button>
+    </div>
+  </div>
   <form id="addForm" class="search" role="search">
     <input id="linkInput" type="text" placeholder="Paste YouTube video, playlist or Mix links" autocomplete="off" aria-label="YouTube links">
     <button class="add-btn" type="submit">Add</button>
   </form>
+  <form id="spForm" class="search" role="search" hidden>
+    <input id="spInput" type="text" placeholder="Paste Spotify track, album or playlist links" autocomplete="off" aria-label="Spotify links">
+    <button class="add-btn" type="submit">Add</button>
+  </form>
 </header>
 
-<main>
+<main id="ytView">
   <h2 id="sectionTitle" class="section-title">Your queue</h2>
   <div id="status" class="status" role="status"></div>
   <section id="results" class="grid" aria-live="polite"></section>
   <p id="empty" class="muted empty">paste a YouTube video, playlist or Mix link above to start your queue.</p>
+</main>
+
+<main id="spView" hidden>
+  <h2 class="section-title">Your Spotify</h2>
+  <p class="muted sp-note">These play in Spotify's own player, separate from the YouTube queue. What plays (full songs or short previews) is up to Spotify and depends on whether you're logged in to Spotify in this browser.</p>
+  <div id="spStatus" class="status" role="status"></div>
+  <section id="spGrid" class="sp-grid"></section>
+  <p id="spEmpty" class="muted empty">Paste a Spotify track, album or playlist link above.</p>
 </main>
 
 <footer id="player" class="player" aria-label="Now playing. Click to expand video" aria-expanded="false" tabindex="0" hidden>

@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id);
-const state = { queue: [], index: -1, shuffle: false, repeat: "off", seeking: false, pending: false };
+const state = { source: "youtube", spotify: [], queue: [], index: -1, shuffle: false, repeat: "off", seeking: false, pending: false };
 const STORE = "nocturne.queue";
 
 const fmt = (s) => {
@@ -270,12 +270,114 @@ function updateMediaSession(t) {
 }
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") setBig(false);
-  if (e.target.matches("input")) return;
+  if (state.source === "spotify" || e.target.matches("input")) return;
   if (e.code === "Space" && e.target.tagName !== "BUTTON") { e.preventDefault(); toggle(); }
   if (e.shiftKey && e.key === "ArrowRight") next(false);
   if (e.shiftKey && e.key === "ArrowLeft") prev();
 });
 
+/* ---------- source dropdown + Spotify view ---------- */
+const SP_STORE = "nocturne.spotify", SRC_STORE = "nocturne.source";
+const SP_TYPES = ["track", "album", "playlist", "episode", "show", "artist"];
+function parseSpotify(raw) {
+  raw = raw.trim();
+  let m = raw.match(/^spotify:(\w+):([A-Za-z0-9]{22})$/);
+  if (m && SP_TYPES.includes(m[1])) return { type: m[1], id: m[2] };
+  try {
+    const u = new URL(raw.includes("://") ? raw : "https://" + raw);
+    if (u.hostname !== "open.spotify.com") return null;
+    const parts = u.pathname.split("/").filter(Boolean).filter((p) => !/^intl-/.test(p));
+    if (parts[0] === "embed") parts.shift();
+    const [type, id] = parts;
+    if (SP_TYPES.includes(type) && /^[A-Za-z0-9]{22}$/.test(id || "")) return { type, id };
+  } catch {}
+  return null;
+}
+function renderSpotify() {
+  const grid = $("spGrid");
+  grid.replaceChildren();
+  $("spEmpty").hidden = state.spotify.length > 0;
+  state.spotify.forEach((it, i) => {
+    const card = el("div", "sp-card");
+    card.style.setProperty("--i", Math.min(i, 8));
+    const f = el("iframe");
+    f.src = `https://open.spotify.com/embed/${it.type}/${it.id}?utm_source=generator&theme=0`;
+    f.height = ["track", "episode"].includes(it.type) ? 152 : 352;
+    f.allow = "autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture";
+    f.loading = "lazy";
+    f.title = `Spotify ${it.type}`;
+    const rm = el("button", "sp-rm", "✕");
+    rm.setAttribute("aria-label", "Remove this Spotify item");
+    rm.addEventListener("click", () => {
+      state.spotify.splice(i, 1);
+      try { localStorage.setItem(SP_STORE, JSON.stringify(state.spotify)); } catch {}
+      renderSpotify();
+    });
+    card.append(f, rm);
+    grid.append(card);
+  });
+}
+$("spForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const links = $("spInput").value.split(/[\s,]+/).filter(Boolean);
+  if (!links.length) return;
+  $("spInput").value = "";
+  let bad = 0, added = 0;
+  for (const l of links) {
+    const item = parseSpotify(l);
+    if (!item) { bad++; continue; }
+    if (state.spotify.some((x) => x.id === item.id)) continue;
+    state.spotify.unshift(item); added++;
+  }
+  try { localStorage.setItem(SP_STORE, JSON.stringify(state.spotify)); } catch {}
+  renderSpotify();
+  const s = $("spStatus");
+  s.textContent = bad ? `${bad} link(s) weren't recognised. Use a full open.spotify.com link (short spotify.link links aren't supported).` : "";
+  s.classList.toggle("err", bad > 0);
+});
+
+function setSource(src) {
+  state.source = src;
+  const sp = src === "spotify";
+  $("ytView").hidden = sp; $("spView").hidden = !sp;
+  $("addForm").hidden = sp; $("spForm").hidden = !sp;
+  $("sourceLabel").textContent = sp ? "Spotify" : "YouTube";
+  $("sourceDot").dataset.s = src;
+  document.querySelectorAll("#sourceMenu [data-source]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.source === src)));
+  if (sp) {
+    if (ytReady && state.index >= 0) yt.pauseVideo();
+    $("player").hidden = true; $("videoDock").hidden = true; setBig(false);
+    renderSpotify();
+  } else {
+    $("spGrid").replaceChildren();          // removing the embeds also stops Spotify playback
+    if (state.index >= 0) { $("player").hidden = false; $("videoDock").hidden = false; }
+  }
+  try { localStorage.setItem(SRC_STORE, src); } catch {}
+}
+const srcBtn = $("sourceBtn"), srcMenu = $("sourceMenu");
+function toggleMenu(open) {
+  srcMenu.hidden = !open;
+  srcBtn.setAttribute("aria-expanded", String(open));
+  if (open) srcMenu.querySelector("[aria-checked=true]").focus();
+}
+srcBtn.addEventListener("click", () => toggleMenu(srcMenu.hidden));
+srcMenu.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-source]");
+  if (!b) return;
+  setSource(b.dataset.source); toggleMenu(false); srcBtn.focus();
+});
+srcMenu.addEventListener("keydown", (e) => {
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  e.preventDefault();
+  const items = [...srcMenu.querySelectorAll("button")];
+  const i = items.indexOf(document.activeElement);
+  items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length].focus();
+});
+document.addEventListener("click", (e) => { if (!srcMenu.hidden && !e.target.closest(".source")) toggleMenu(false); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !srcMenu.hidden) { toggleMenu(false); srcBtn.focus(); } });
+
 /* ---------- start ---------- */
 try { state.queue = JSON.parse(localStorage.getItem(STORE) || "[]"); } catch { state.queue = []; }
 renderList();
+try { state.spotify = JSON.parse(localStorage.getItem(SP_STORE) || "[]"); } catch { state.spotify = []; }
+try { if (localStorage.getItem(SRC_STORE) === "spotify") setSource("spotify"); } catch {}
