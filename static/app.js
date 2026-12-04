@@ -17,27 +17,99 @@ function setStatus(msg, err = false) { $("status").textContent = msg; $("status"
 function save() { try { localStorage.setItem(STORE, JSON.stringify(state.queue)); } catch {} }
 
 /* ---------- adding links ---------- */
+function addTracks(tracks) {
+  const fresh = tracks.filter((t) => !state.queue.some((q) => q.id === t.id));
+  state.queue.push(...fresh);
+  renderList();
+  return fresh;
+}
+// Read the video IDs of a playlist/Mix with a temporary, cue-only official player (nothing plays).
+function readPlaylist(listId) {
+  return new Promise((resolve, reject) => {
+    if (!(window.YT && YT.Player)) return reject(new Error("player-not-ready"));
+    const holder = el("div");
+    holder.style.cssText = "position:fixed;left:-9999px;top:0;width:200px;height:200px";
+    const inner = el("div");
+    holder.append(inner); document.body.append(holder);
+    let done = false, poll = null, p = null;
+    const finish = (ids, err) => {
+      if (done) return; done = true; clearInterval(poll); clearTimeout(timer);
+      try { p && p.destroy(); } catch {}
+      holder.remove();
+      err ? reject(err) : resolve(ids);
+    };
+    const timer = setTimeout(() => finish(null, new Error("timeout")), 12000);
+    p = new YT.Player(inner, {
+      width: 200, height: 200,
+      playerVars: { listType: "playlist", list: listId, origin: location.origin },
+      events: {
+        onReady: () => {
+          poll = setInterval(() => {
+            const ids = p.getPlaylist && p.getPlaylist();
+            if (ids && ids.length) finish(ids);
+          }, 300);
+        },
+        onError: () => finish(null, new Error("refused")),
+      },
+    });
+  });
+}
+async function fetchMeta(ids) {
+  const out = [];
+  for (let i = 0; i < ids.length; i += 50) {
+    const res = await fetch("/api/meta", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids: ids.slice(i, i + 50) }),
+    });
+    if (res.ok) out.push(...(await res.json()).tracks);
+  }
+  return out;
+}
+// returns a note for the status line ("" when everything went fine)
+async function addLink(link) {
+  const res = await fetch(`/api/resolve?url=${encodeURIComponent(link)}`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || "Could not add link");
+  let firstNew = null, note = "";
+  if (data.kind === "video") {
+    firstNew = addTracks([data])[0];
+  } else {
+    const label = data.mix ? "Mix" : "Playlist";
+    try {
+      const ids = await readPlaylist(data.list);
+      const tracks = await fetchMeta(ids);
+      if (!tracks.length) throw new Error("empty");
+      const fresh = addTracks(tracks);
+      firstNew = fresh.find((t) => t.id === data.start?.id) || fresh[0];
+      const skipped = ids.length - tracks.length;
+      note = `${label} added: ${fresh.length} songs.` + (skipped > 0 ? ` ${skipped} unavailable video(s) skipped.` : "");
+    } catch {
+      if (data.start) {
+        firstNew = addTracks([data.start])[0];
+        note = data.mix
+          ? "YouTube wouldn't let this Mix load in an embedded player, so only its first song was added."
+          : "Couldn't read that playlist (it may be private), so only the linked video was added.";
+      } else {
+        throw new Error(data.mix ? "This Mix can't be loaded in an embedded player." : "Couldn't read that playlist (it may be private or empty).");
+      }
+    }
+  }
+  if (state.index === -1 && firstNew) { state.index = state.queue.indexOf(firstNew); startTrack(); }
+  return note;
+}
 $("addForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const links = $("linkInput").value.split(/[\s,]+/).filter(Boolean);
   if (!links.length) return;
   $("linkInput").value = "";
-  const problems = [];
-  let added = 0;
+  const notes = [];
   setStatus(`Adding ${links.length} link${links.length > 1 ? "s" : ""}…`);
   for (const link of links) {
-    try {
-      const res = await fetch(`/api/resolve?url=${encodeURIComponent(link)}`);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "Could not add link");
-      if (state.queue.some((q) => q.id === data.id)) continue;
-      state.queue.push(data); added++;
-      renderList();
-      if (state.index === -1) { state.index = 0; startTrack(); }
-    } catch (err) { problems.push(err.message); }
+    try { const n = await addLink(link); if (n) notes.push(n); }
+    catch (err) { notes.push(err.message === "player-not-ready" ? "The player is still loading. Try again in a moment." : err.message); }
   }
   save();
-  setStatus(problems.length ? `${added} added. ${[...new Set(problems)].join(" ")}` : added ? "" : "Already in your queue.", problems.length > 0);
+  setStatus([...new Set(notes)].join(" "), notes.some((n) => /couldn|can't|wouldn|private|loading|look like/i.test(n)));
 });
 
 /* ---------- list ---------- */
