@@ -1,12 +1,14 @@
 """Nocturne: paste YouTube links, play them in the official embedded player. No API key."""
 import asyncio
+import colorsys
+import io
 import re
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -94,6 +96,48 @@ async def meta(body: Ids):
                 return await fetch_meta(client, i)
         results = await asyncio.gather(*[one(i) for i in ids])
     return {"tracks": [r for r in results if r]}
+
+
+def dominant_color(data: bytes) -> str | None:
+    """Pick a vivid, readable accent color from image bytes (None if the image is dull)."""
+    from PIL import Image
+
+    im = Image.open(io.BytesIO(data)).convert("RGB").resize((48, 27))
+    weight: dict[int, float] = {}
+    sat: dict[int, list[float]] = {}
+    for r, g, b in im.getdata():
+        h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+        if v < 0.2 or s < 0.18:
+            continue
+        k = int(h * 24) % 24
+        weight[k] = weight.get(k, 0) + s * v
+        sat.setdefault(k, []).append(s)
+    if not weight:
+        return None
+    k = max(weight, key=weight.get)
+    s = min(1.0, max(0.5, sum(sat[k]) / len(sat[k])))
+    r, g, b = colorsys.hsv_to_rgb((k + 0.5) / 24, s, 0.92)
+    return "#{:02x}{:02x}{:02x}".format(int(r * 255), int(g * 255), int(b * 255))
+
+
+_colors: dict[str, str | None] = {}
+
+
+@app.get("/api/color")
+async def color(id: str = Query(..., min_length=11, max_length=11)):
+    """Accent color for a video's thumbnail, used to tint the page."""
+    if not re.fullmatch(ID_RE, id):
+        raise HTTPException(400, "Bad video id")
+    if id not in _colors:
+        try:
+            async with httpx.AsyncClient(timeout=8) as client:
+                r = await client.get(f"https://i.ytimg.com/vi/{id}/mqdefault.jpg")
+            _colors[id] = dominant_color(r.content) if r.status_code == 200 else None
+        except Exception:
+            return JSONResponse({"color": None})  # not cached, try again later
+        if len(_colors) > 2000:
+            _colors.pop(next(iter(_colors)))
+    return JSONResponse({"color": _colors[id]}, headers={"Cache-Control": "public, max-age=86400"})
 
 
 @app.get("/")
