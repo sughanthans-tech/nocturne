@@ -2,9 +2,9 @@
 
 A dark, glassy music player for the web. Paste YouTube links (videos, playlists or Mixes) to build a queue, or open Spotify items in Spotify's own player. No accounts, no API keys, and everything you save stays in your browser.
 
-![Nocturne home page](screenshots/home.png)
+![Nocturne home page](screenshots/homepage.jpeg)
 
-![Nocturne demo](screenshots/demo.gif)
+![Nocturne demo](screenshots/Nocturn.gif)
 
 Nocturne plays YouTube through YouTube's **official embedded player** and Spotify through Spotify's **official embeds**. It doesn't download media or block ads.
 
