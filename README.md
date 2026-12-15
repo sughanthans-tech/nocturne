@@ -4,7 +4,6 @@ A dark, glassy music player for the web. Paste YouTube links (videos, playlists 
 
 ![Nocturne home page](screenshots/homepage.jpeg)
 
-![Nocturne demo](screenshots/Nocturn.gif)
 
 Nocturne plays YouTube through YouTube's **official embedded player** and Spotify through Spotify's **official embeds**. It doesn't download media or block ads.
 
